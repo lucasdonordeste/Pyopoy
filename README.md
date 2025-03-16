@@ -257,19 +257,43 @@ Este projeto é distribuído sob a licença MIT.
 ---
 
 ## 🙏 **Agradecimentos**
-O Pyopoy utiliza diversas ferramentas incríveis da comunidade de segurança:
-- [Subfinder](https://github.com/projectdiscovery/subfinder) - Descoberta de subdomínios
-- [Chaos](https://github.com/projectdiscovery/chaos-client) - APIs para enumeração
-- [WFuzz](https://github.com/xmendez/wfuzz) - Fuzzing de endpoints
-- [GoWitness](https://github.com/sensepost/gowitness) - Screenshot automático
-- [Metabigor](https://github.com/j3ssie/metabigor) - Enumeração de ASN
-- [HTTPX](https://github.com/projectdiscovery/httpx) - Scanner de domínios
-- [Waybackurls](https://github.com/tomnomnom/waybackurls) - Arquivos históricos de URLs
-- [Findomain](https://github.com/Findomain/Findomain) - Descoberta de domínios
+Este projeto utiliza e se beneficia das seguintes ferramentas e projetos de código aberto:
 
-💙 **Obrigado a todos os criadores e mantenedores dessas ferramentas incríveis!**
+### 🎯 Ferramentas Principais
+- [OSINT Brazuca Regex](https://github.com/osintbrazuca/osint-brazuca-regex) - Biblioteca de expressões regulares para identificação de padrões brasileiros
+- [SecLists](https://github.com/danielmiessler/SecLists) - Coleção de múltiplas listas de tipos para testes de segurança
 
----
+### 🔍 Ferramentas de Enumeração e Descoberta
+- [Amass](https://github.com/OWASP/Amass) - Mapeamento de superfície de ataque em rede e descoberta de ativos
+- [Subfinder](https://github.com/projectdiscovery/subfinder) - Descoberta passiva de subdomínios
+- [Findomain](https://github.com/Findomain/Findomain) - Descoberta rápida e multiplataforma de subdomínios
+- [Chaos](https://github.com/projectdiscovery/chaos-client) - APIs para enumeração de subdomínios
+- [Metabigor](https://github.com/j3ssie/metabigor) - Ferramenta de OSINT sem necessidade de API
+- [HTTPX](https://github.com/projectdiscovery/httpx) - Scanner de domínios HTTP rápido e multi-propósito
+- [Waybackurls](https://github.com/tomnomnom/waybackurls) - Recuperação de URLs do Wayback Machine
+- [GoWitness](https://github.com/sensepost/gowitness) - Screenshot automático de websites
+
+### 🔨 Ferramentas de Fuzzing e Bruteforce
+- [WFuzz](https://github.com/xmendez/wfuzz) - Fuzzing de aplicações web
+- [Gobuster](https://github.com/OJ/gobuster) - Bruteforce de diretórios/arquivos e DNS
+- [FFuf](https://github.com/ffuf/ffuf) - Fuzzing rápido de aplicações web
+- [Hydra](https://github.com/vanhauser-thc/thc-hydra) - Ferramenta de cracking de login paralelo
+- [John the Ripper](https://github.com/openwall/john) - Cracker de senhas rápido
+
+### 🛡️ Ferramentas de Análise e Exploração
+- [Nmap](https://nmap.org) - Scanner de rede e segurança
+- [SQLMap](https://github.com/sqlmapproject/sqlmap) - Ferramenta automática de detecção e exploração de SQL injection
+- [Nikto](https://github.com/sullo/nikto) - Scanner de vulnerabilidades em servidores web
+
+### 🛠️ Bibliotecas e Utilitários
+- [Git](https://git-scm.com/) - Sistema de controle de versão
+- [Python Requests](https://requests.readthedocs.io/) - Biblioteca HTTP elegante para Python
+- [tqdm](https://github.com/tqdm/tqdm) - Biblioteca para barras de progresso em Python
+
+### 🌟 Agradecimentos Especiais
+Agradecemos imensamente a todos os mantenedores e contribuidores destas ferramentas incríveis. Seu trabalho torna possível a existência do Pyopoy e contribui significativamente para a comunidade de segurança da informação.
+
+Se você é mantenedor de alguma destas ferramentas e deseja que alteremos a forma como seu projeto é referenciado, por favor, nos avise!
 
 🔥 **Agora você está pronto para turbinar sua caçada de bugs com Pyopoy!** 🚀
 

@@ -90,6 +90,18 @@ TOOLS_REQUIRED = {
         "install_cmd": None,
         "package": "golang",
         "min_go_version": None
+    },
+    "gitpython": {
+        "install_cmd": None,
+        "package": "gitpython",
+        "min_go_version": None,
+        "pip_package": True
+    },
+    "tqdm": {
+        "install_cmd": None,
+        "package": "tqdm",
+        "min_go_version": None,
+        "pip_package": True
     }
 }
 
@@ -100,7 +112,8 @@ def create_config():
         default_config = {
             "seclists_path": SECLISTS_PATH,
             "output_directory": OUTPUT_DIR,
-            "log_file": LOG_FILE
+            "log_file": LOG_FILE,
+            "osint_brazuca_path": os.path.join(os.getcwd(), "osint-brazuca-regex")
         }
         with open(CONFIG_FILE, "w") as f:
             json.dump(default_config, f, indent=4)
@@ -254,71 +267,72 @@ def check_go_version_for_tool(tool):
 
 
 def install_tools():
-    os_name = get_os()
+    """
+    Instala ou atualiza todas as ferramentas necessárias
+    """
     print("\n🔧 Verificando e instalando ferramentas necessárias...")
     
-    
-    go_version = get_go_version()
-    if not go_version or go_version < MIN_GO_VERSION:
-        print(f"\n⚠️ Versão do Go ({'.'.join(map(str, go_version)) if go_version else 'não instalado'}) é muito antiga.")
-        print(f"Versão mínima requerida: {'.'.join(map(str, MIN_GO_VERSION))}")
-        update_go() 
-      
-    
-
-    installed, missing = check_installed_tools()
-    
-    if not missing:
-        print("\n✅ Todas as ferramentas já estão instaladas!")
-        return
-    
-
-    packages_to_install = []
-    for tool in missing:
-        if TOOLS_REQUIRED[tool]["package"]:
-            packages_to_install.append(TOOLS_REQUIRED[tool]["package"])
-    
-
-    if packages_to_install:
-        print(f"\n📦 Instalando pacotes: {', '.join(packages_to_install)}")
-        if install_packages(packages_to_install):
-            print("✅ Pacotes instalados com sucesso!")
+    # Verifica se pip está instalado
+    try:
+        subprocess.run(["pip", "--version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except:
+        print("❌ pip não encontrado. Instalando pip...")
+        if get_os() == "linux":
+            os.system("sudo apt-get install python3-pip -y")
         else:
-            print("❌ Erro ao instalar alguns pacotes")
+            print("❌ Por favor, instale o pip manualmente")
+            return False
     
-
-    for tool in missing:
-        if TOOLS_REQUIRED[tool]["custom_install"]:
-            print(f"\n📦 Instalando {tool} via método personalizado...")
-            install_func = globals()[TOOLS_REQUIRED[tool]["custom_install"]]
-            if not install_func():
-                print(f"❌ Erro ao instalar {tool}")
-                return False
-        elif TOOLS_REQUIRED[tool]["install_cmd"]:
-            if TOOLS_REQUIRED[tool]["min_go_version"] and not check_go_version_for_tool(tool):
-                print(f"\n⚠️ Pulando instalação de {tool} - requer Go {'.'.join(map(str, TOOLS_REQUIRED[tool]['min_go_version']))} ou superior")
-                continue
-                
-            print(f"\n🔧 Instalando {tool}...")
+    for tool, info in TOOLS_REQUIRED.items():
+        print(f"\n⚙️ Verificando {tool}...")
+        
+        # Se for pacote pip
+        if info.get("pip_package"):
             try:
-                subprocess.run(TOOLS_REQUIRED[tool]["install_cmd"], shell=True, check=True)
-                print(f"✅ {tool} instalado com sucesso!")
-            except subprocess.CalledProcessError as e:
-                print(f"❌ Erro ao instalar {tool}: {str(e)}")
-            except Exception as e:
-                print(f"❌ Erro inesperado ao instalar {tool}: {str(e)}")
-    
-    if os_name == "windows":
-        print("\n⚠️ No Windows, algumas ferramentas precisam ser instaladas manualmente no WSL:")
-        for tool in missing:
-            if TOOLS_REQUIRED[tool]["install_cmd"]:
-                print(f"🔹 {tool}: {TOOLS_REQUIRED[tool]['install_cmd']}")
-            elif TOOLS_REQUIRED[tool]["package"]:
-                print(f"🔹 {tool}: sudo apt install -y {TOOLS_REQUIRED[tool]['package']}")
-    
-
-    print("\n🔍 Verificando instalação...")
-    check_installed_tools()
+                import pkg_resources
+                pkg_resources.require(info["package"])
+                print(f"✅ {tool} já instalado")
+            except:
+                print(f"📥 Instalando {tool}...")
+                subprocess.run(["pip", "install", info["package"]], check=True)
+            continue
+            
+        # Se tiver comando de instalação personalizado
+        if "custom_install" in info:
+            if not is_tool_installed(tool):
+                print(f"📥 Instalando {tool}...")
+                custom_install_func = globals().get(info["custom_install"])
+                if custom_install_func:
+                    custom_install_func()
+            else:
+                print(f"✅ {tool} já instalado")
+            continue
+            
+        # Se for pacote do sistema
+        if info["package"]:
+            if not is_tool_installed(tool):
+                print(f"📥 Instalando {tool}...")
+                if get_os() == "linux":
+                    os.system(f"sudo apt-get install {info['package']} -y")
+                else:
+                    print(f"❌ Por favor, instale {tool} manualmente")
+            else:
+                print(f"✅ {tool} já instalado")
+            continue
+            
+        # Se for ferramenta Go
+        if info["install_cmd"]:
+            if not is_tool_installed(tool):
+                print(f"📥 Instalando {tool}...")
+                if info["min_go_version"]:
+                    if not check_go_version_for_tool(tool):
+                        print(f"❌ {tool} requer Go {info['min_go_version'][0]}.{info['min_go_version'][1]} ou superior")
+                        continue
+                os.system(info["install_cmd"])
+            else:
+                print(f"✅ {tool} já instalado")
+                
+    return True
 
 
 def install_seclists():
@@ -417,7 +431,19 @@ def setup():
     print("\n🔧 Configurando Pyopoy automaticamente...")
 
     create_config()     
-    install_seclists() 
+    install_seclists()
+    
+    # Configura OSINT Brazuca Regex
+    try:
+        from modules.pattern_matching import setup_osint_brazuca
+        print("\n🔍 Configurando OSINT Brazuca Regex...")
+        if setup_osint_brazuca():
+            print("✅ OSINT Brazuca Regex configurado com sucesso!")
+        else:
+            print("⚠️ Erro ao configurar OSINT Brazuca Regex")
+    except Exception as e:
+        print(f"⚠️ Erro ao configurar OSINT Brazuca Regex: {str(e)}")
+    
     install_tools() 
     setup_alias()
 
@@ -425,33 +451,32 @@ def setup():
     print("\n✅ Configuração completa!")
     print("\n⭐ Para começar a usar o Pyopoy, execute o comando acima ⭐")
 
-def create_domain_structure(domain):
-    """Cria a estrutura de pastas padrão para um domínio"""
-    domain_path = os.path.join(OUTPUT_DIR, domain)
-    os.makedirs(domain_path, exist_ok=True)
-
-
-    categories = {
-        "enumeração": ["subdomains", "apis", "ports", "urls"],
-        "fuzzing": ["directories", "parameters", "files", "endpoints"],
-        "bruteforce": ["passwords", "usernames", "tokens"],
-        "vulnerabilities": ["xss", "sqli", "rce", "lfi", "ssrf"],
-        "patterns": ["secrets", "tokens", "credentials"],
-        "payloads": ["injections", "bypasses", "exploits"],
-        "web_shells": ["php", "asp", "jsp", "others"],
-        "ai_testing": ["prompt_injection", "model_bypass", "data_extraction"],
-        "misc": ["backups", "configs", "logs"]
-    }
-
-
-    for category, subcategories in categories.items():
-        category_path = os.path.join(domain_path, category)
-        os.makedirs(category_path, exist_ok=True)
+def create_domain_structure(target):
+    """
+    Cria estrutura de diretórios para salvar resultados
+    """
+    try:
+        # Se for um arquivo, pega o diretório pai
+        if os.path.isfile(target):
+            base_dir = os.path.dirname(target)
+        else:
+            base_dir = target
+            
+        # Remove caracteres problemáticos do caminho
+        safe_path = base_dir.replace('\\', '/').replace('//', '/')
         
-        for subcategory in subcategories:
-            os.makedirs(os.path.join(category_path, subcategory), exist_ok=True)
-
-    return domain_path
+        # Cria diretório se não existir
+        if not os.path.exists(safe_path):
+            os.makedirs(safe_path, exist_ok=True)
+            
+        return safe_path
+        
+    except Exception as e:
+        print(f"⚠️ Erro ao criar estrutura de diretórios: {str(e)}")
+        # Retorna um diretório padrão em caso de erro
+        fallback_dir = os.path.join(OUTPUT_DIR, "results")
+        os.makedirs(fallback_dir, exist_ok=True)
+        return fallback_dir
 
 def process_results(results_file, output_dir, module_type="generic"):
     """Processa os resultados e gera resumos úteis"""
@@ -646,6 +671,32 @@ def install_findomain():
         print("4. Compile: cargo build --release")
         print("5. Instale: sudo cp target/release/findomain /usr/bin/")
         return False
+
+def is_tool_installed(tool):
+    """
+    Verifica se uma ferramenta está instalada no sistema
+    """
+    if tool in TOOLS_REQUIRED and TOOLS_REQUIRED[tool].get("pip_package"):
+        try:
+            import pkg_resources
+            pkg_resources.require(tool)
+            return True
+        except:
+            return False
+            
+    # Verifica se o binário existe e pode ser executado
+    if not shutil.which(tool):
+        return False
+        
+    # Verificação específica para o Findomain
+    if tool == "findomain":
+        try:
+            result = subprocess.run(["findomain", "--version"], capture_output=True, text=True)
+            return result.returncode == 0
+        except:
+            return False
+            
+    return True
 
 if __name__ == "__main__":
     setup()
