@@ -361,15 +361,63 @@ def update_config(key, value):
         json.dump(config, f, indent=4)
 
 
+def setup_alias():
+    home = os.path.expanduser("~")
+    bashrc_path = os.path.join(home, ".bashrc")
+    
+    try:
+        with open(bashrc_path, "r") as f:
+            content = f.read()
+        
+
+        content = re.sub(r"alias pyopoy=.*\n?", "", content)
+        
+
+        current_dir = os.getcwd()
+        alias_config = f"\n# Pyopoy Alias\nalias pyopoy='cd {current_dir} && python3 pyopoy.py'\n"
+        
+        with open(bashrc_path, "w") as f:
+            f.write(content + alias_config)
+        
+
+        try:
+
+            activate_script = os.path.join(current_dir, "activate_pyopoy.sh")
+            with open(activate_script, "w") as f:
+                f.write(f"""#!/bin/bash
+source ~/.bashrc
+echo "✅ Ambiente Pyopoy ativado com sucesso!"
+echo "🚀 Agora você pode usar o comando 'pyopoy' de qualquer lugar"
+rm -f "{activate_script}"  # Auto-remove este script
+""")
+            
+
+            os.chmod(activate_script, 0o755)
+            
+            print("\n✅ Alias 'pyopoy' configurado com sucesso!")
+            print("\n⚠️ Para ativar o ambiente, execute:")
+            print(f"source {activate_script}")
+            
+        except Exception as e:
+            print(f"\n⚠️ Não foi possível criar o script de ativação: {str(e)}")
+            print("Execute manualmente: source ~/.bashrc")
+        
+        return True
+    except Exception as e:
+        print(f"\n❌ Erro ao configurar alias: {str(e)}")
+        return False
+
 def setup():
     print("\n🔧 Configurando Pyopoy automaticamente...")
 
     create_config()     
     install_seclists() 
     install_tools() 
+    setup_alias()
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    print("\n✅ Configuração completa! Agora você pode rodar `python3 pyopoy.py`.")
+    print("\n✅ Configuração completa!")
+    print("\n⭐ Para começar a usar o Pyopoy, execute o comando acima ⭐")
 
 if __name__ == "__main__":
     setup()

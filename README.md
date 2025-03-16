@@ -3,7 +3,7 @@
 ![Pyopoy](https://img.shields.io/badge/BugBounty-Automation-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Python](https://img.shields.io/badge/Python-3.8%2B-yellow)
-![Go](https://img.shields.io/badge/Go-1.24%2B-orange)
+![Go](https://img.shields.io/badge/Go-1.21%2B-orange)
 
 Pyopoy é uma **ferramenta de linha de comando (CLI)** desenvolvida para **automatizar testes de segurança**, **enumeração**, **fuzzing**, **bruteforce**, **busca por padrões**, **payload testing** e muito mais. Ela utiliza uma combinação das melhores ferramentas open-source disponíveis, garantindo uma abordagem eficaz para **pentesters** e **bug hunters**.
 
@@ -32,7 +32,7 @@ Pyopoy é uma **ferramenta de linha de comando (CLI)** desenvolvida para **autom
 
 ### 🔹 **Passo 1: Clone o repositório**
 ```bash
-git clone https://github.com/seuusuario/pyopoy.git
+git clone https://github.com/lucasdonordeste/Pyopoy.git
 cd pyopoy
 ```
 
@@ -42,6 +42,105 @@ python3 pyopoy.py
 ```
 
 A primeira execução verificará e instalará todas as dependências necessárias automaticamente.
+
+### 🔹 **Passo 3: Ative o ambiente**
+```bash
+source ./activate_pyopoy.sh
+```
+
+4. Pronto! Agora você pode usar o comando `pyopoy` de qualquer lugar do sistema.
+
+### 🔹 **O que a instalação faz?**
+- Instala e configura o Go na versão mais recente
+- Instala todas as ferramentas necessárias
+- Baixa a SecLists para wordlists
+- Configura um alias global para fácil acesso
+- Cria diretórios necessários para resultados
+
+### 🔹 **Ferramentas instaladas**
+- subfinder
+- chaos
+- amass
+- findomain
+- wfuzz
+- gobuster
+- ffuf
+- hydra
+- john
+- nmap
+- sqlmap
+- nikto
+- metabigor
+- e outras...
+
+### 🔹 **Configuração Manual (Se necessário)**
+Se precisar configurar manualmente, siga estes passos:
+
+1. Instale o Go:
+```bash
+sudo rm -rvf /usr/local/go
+curl -LO https://go.dev/dl/go1.21.6.linux-amd64.tar.gz
+sudo tar -xvf go1.21.6.linux-amd64.tar.gz -C /usr/local
+rm go1.21.6.linux-amd64.tar.gz
+```
+
+2. Configure o ambiente Go:
+```bash
+echo 'export GOROOT=/usr/local/go' >> ~/.bashrc
+echo 'export GOPATH=$HOME/go' >> ~/.bashrc
+echo 'export PATH=$GOPATH/bin:$GOROOT/bin:$PATH' >> ~/.bashrc
+source ~/.bashrc
+```
+
+3. Verifique a instalação:
+```bash
+go version  # Deve mostrar: go version go1.21.6 linux/amd64
+```
+
+4. Configure o alias do Pyopoy:
+```bash
+echo "alias pyopoy='cd /caminho/para/pyopoy && python3 pyopoy.py'" >> ~/.bashrc
+source ~/.bashrc
+```
+
+## 🚨 **Solução de Problemas**
+
+Se encontrar problemas com o Go após a instalação:
+
+1. Verifique se o Go está no PATH:
+```bash
+which go
+```
+
+2. Se necessário, recarregue o ambiente:
+```bash
+source ~/.bashrc
+```
+
+3. Limpe o cache do shell:
+```bash
+hash -r
+```
+
+4. Se ainda houver problemas, adicione manualmente ao PATH:
+```bash
+export PATH=/usr/local/go/bin:$PATH
+```
+
+## 📝 **Uso**
+
+Após a instalação, você pode usar o Pyopoy de duas formas:
+
+1. Comando global (recomendado):
+```bash
+pyopoy
+```
+
+2. Manualmente do diretório do projeto:
+```bash
+cd /caminho/para/pyopoy
+python3 pyopoy.py
+```
 
 ---
 
