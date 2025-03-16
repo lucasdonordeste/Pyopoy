@@ -1,5 +1,6 @@
 # Arquivos específicos do Pyopoy
 SecLists/
+osint-brazuca-regex/
 results/
 pyopoy.log
 config.json
