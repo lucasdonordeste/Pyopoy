@@ -1,7 +1,7 @@
 import os
 import modules.utils as utils
 
-# 🔧 Garante que o Pyopoy está configurado antes de carregar qualquer módulo
+
 utils.setup()
 
 import json
@@ -17,7 +17,7 @@ import modules.miscellaneous as miscellaneous
 import modules.auto as auto
 import modules.report as report
 
-# 🔥 Arte ASCII do Pyopoy
+
 ASCII_ART = """
 ██████╗ ██╗   ██╗ ██████╗ ██████╗  ██████╗ ██╗   ██╗
 ██╔══██╗╚██╗ ██╔╝██╔═══██╗██╔══██╗██╔═══██╗╚██╗ ██╔╝
@@ -28,12 +28,12 @@ ASCII_ART = """
    🚀 Pyopoy - CLI para Automação de Bug Bounty 🚀
 """
 
-# Exibir banner
+
 def show_banner():
     os.system("clear" if utils.get_os() != "windows" else "cls")
     print(ASCII_ART)  # 🔥 Exibe a arte ASCII antes do menu
 
-# Menu principal
+
 def main_menu():
     print("\nEscolha uma opção:")
     print("1. Enumeração")

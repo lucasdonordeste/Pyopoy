@@ -11,7 +11,7 @@ import modules.web_shells as web_shells
 import modules.ai_llm as ai_llm
 import modules.miscellaneous as miscellaneous
 
-# Carregar configuração
+
 with open("config.json", "r") as f:
     config = json.load(f)
 

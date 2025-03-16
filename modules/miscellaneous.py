@@ -2,7 +2,6 @@ import os
 import subprocess
 import json
 
-# Carregar configuração
 with open("config.json", "r") as f:
     config = json.load(f)
 

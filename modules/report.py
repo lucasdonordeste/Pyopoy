@@ -1,7 +1,7 @@
 import json
 import os
 
-# Carregar configuração
+
 with open("config.json", "r") as f:
     config = json.load(f)
 
