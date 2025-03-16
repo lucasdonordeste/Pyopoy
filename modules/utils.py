@@ -31,9 +31,10 @@ TOOLS_REQUIRED = {
         "min_go_version": (1, 19)
     },
     "findomain": {
-        "install_cmd": "curl -LO https://github.com/findomain/findomain/releases/latest/download/findomain-linux && chmod +x findomain-linux && sudo mv findomain-linux /usr/bin/findomain",
+        "install_cmd": None,
         "package": None,
-        "min_go_version": None
+        "min_go_version": None,
+        "custom_install": "install_findomain"
     },
     "wfuzz": {
         "install_cmd": None,
@@ -287,8 +288,13 @@ def install_tools():
     
 
     for tool in missing:
-        if TOOLS_REQUIRED[tool]["install_cmd"]:
-
+        if TOOLS_REQUIRED[tool]["custom_install"]:
+            print(f"\n📦 Instalando {tool} via método personalizado...")
+            install_func = globals()[TOOLS_REQUIRED[tool]["custom_install"]]
+            if not install_func():
+                print(f"❌ Erro ao instalar {tool}")
+                return False
+        elif TOOLS_REQUIRED[tool]["install_cmd"]:
             if TOOLS_REQUIRED[tool]["min_go_version"] and not check_go_version_for_tool(tool):
                 print(f"\n⚠️ Pulando instalação de {tool} - requer Go {'.'.join(map(str, TOOLS_REQUIRED[tool]['min_go_version']))} ou superior")
                 continue
@@ -418,6 +424,228 @@ def setup():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     print("\n✅ Configuração completa!")
     print("\n⭐ Para começar a usar o Pyopoy, execute o comando acima ⭐")
+
+def create_domain_structure(domain):
+    """Cria a estrutura de pastas padrão para um domínio"""
+    domain_path = os.path.join(OUTPUT_DIR, domain)
+    os.makedirs(domain_path, exist_ok=True)
+
+
+    categories = {
+        "enumeração": ["subdomains", "apis", "ports", "urls"],
+        "fuzzing": ["directories", "parameters", "files", "endpoints"],
+        "bruteforce": ["passwords", "usernames", "tokens"],
+        "vulnerabilities": ["xss", "sqli", "rce", "lfi", "ssrf"],
+        "patterns": ["secrets", "tokens", "credentials"],
+        "payloads": ["injections", "bypasses", "exploits"],
+        "web_shells": ["php", "asp", "jsp", "others"],
+        "ai_testing": ["prompt_injection", "model_bypass", "data_extraction"],
+        "misc": ["backups", "configs", "logs"]
+    }
+
+
+    for category, subcategories in categories.items():
+        category_path = os.path.join(domain_path, category)
+        os.makedirs(category_path, exist_ok=True)
+        
+        for subcategory in subcategories:
+            os.makedirs(os.path.join(category_path, subcategory), exist_ok=True)
+
+    return domain_path
+
+def process_results(results_file, output_dir, module_type="generic"):
+    """Processa os resultados e gera resumos úteis"""
+    if not os.path.exists(results_file) or os.path.getsize(results_file) == 0:
+        return
+        
+
+    summary_file = os.path.join(output_dir, "summary.txt")
+    
+
+    module_configs = {
+        "fuzzing": {
+            "interesting_patterns": ['admin', 'config', 'api', 'dev', 'test', 'backup', 'secret'],
+            "success_indicators": ["200", "301", "302", "401", "403"],
+            "section_title": "ENDPOINTS"
+        },
+        "bruteforce": {
+            "interesting_patterns": ['success', 'valid', 'found', 'match', 'cracked'],
+            "success_indicators": ["success", "valid", "found"],
+            "section_title": "CREDENCIAIS"
+        },
+        "patterns": {
+            "interesting_patterns": ['api_key', 'secret', 'password', 'token', 'credential'],
+            "success_indicators": ["found", "match"],
+            "section_title": "PADRÕES"
+        },
+        "web_shells": {
+            "interesting_patterns": ['.php', '.asp', '.jsp', '.cgi', '.pl'],
+            "success_indicators": ["200", "403"],
+            "section_title": "WEB SHELLS"
+        },
+        "ai_testing": {
+            "interesting_patterns": ['injection', 'bypass', 'extract', 'leak'],
+            "success_indicators": ["200", "success"],
+            "section_title": "VULNERABILIDADES IA"
+        },
+        "misc": {
+            "interesting_patterns": ['.bak', '.old', '.conf', '.log', '.env'],
+            "success_indicators": ["200", "403"],
+            "section_title": "ARQUIVOS"
+        }
+    }
+    
+
+    config = module_configs.get(module_type, {
+        "interesting_patterns": ['admin', 'config', 'api', 'secret'],
+        "success_indicators": ["200", "success", "found"],
+        "section_title": "RESULTADOS"
+    })
+    
+
+    findings = {
+        "total": 0,
+        "success": 0,
+        "interesting": [],
+        "status_codes": {},
+        "response_types": {}
+    }
+    
+
+    with open(results_file, 'r') as f:
+        lines = f.readlines()
+        
+    findings["total"] = len(lines)
+    
+    for line in lines:
+        line = line.strip().lower()
+        
+
+        for indicator in config["success_indicators"]:
+            if indicator in line:
+                findings["success"] += 1
+                if indicator.isdigit():
+                    findings["status_codes"][indicator] = findings["status_codes"].get(indicator, 0) + 1
+                break
+        
+
+        if any(pattern in line for pattern in config["interesting_patterns"]):
+            findings["interesting"].append(line)
+    
+
+    with open(summary_file, 'w') as f:
+        f.write(f"🔍 RESUMO DOS {config['section_title']}\n")
+        f.write("=" * 50 + "\n\n")
+        
+
+        if findings["status_codes"]:
+            f.write("📊 DISTRIBUIÇÃO DE STATUS CODES\n")
+            f.write("-" * 30 + "\n")
+            for code, count in findings["status_codes"].items():
+                status_text = {
+                    '200': '✅ OK',
+                    '301': '➡️ Moved Permanently',
+                    '302': '➡️ Found',
+                    '401': '🔒 Unauthorized',
+                    '403': '⛔ Forbidden',
+                    '404': '❌ Not Found',
+                    '500': '💥 Server Error'
+                }.get(code, '')
+                f.write(f"  {code} {status_text}: {count} encontrados\n")
+            f.write("\n")
+        
+      
+        if findings["interesting"]:
+            f.write(f"🎯 {config['section_title']} INTERESSANTES\n")
+            f.write("-" * 30 + "\n")
+            for finding in findings["interesting"]:
+                f.write(f"  • {finding}\n")
+            f.write("\n")
+        
+     
+        f.write("📈 ESTATÍSTICAS GERAIS\n")
+        f.write("-" * 30 + "\n")
+        f.write(f"  • Total de testes realizados: {findings['total']}\n")
+        f.write(f"  • Resultados positivos: {findings['success']}\n")
+        if findings["total"] > 0:
+            f.write(f"  • Taxa de sucesso: {(findings['success']/findings['total'])*100:.2f}%\n")
+        
+    return summary_file
+
+def install_findomain():
+    """
+    Instala o Findomain compilando do código fonte usando Rust/Cargo
+    """
+    print("\n🔧 Instalando Findomain do código fonte...")
+    
+    try:
+
+        if not shutil.which("cargo"):
+            print("❌ Rust não encontrado. Instalando Rust...")
+            subprocess.run("curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y", shell=True, check=True)
+          
+            os.environ["PATH"] = f"{os.path.expanduser('~')}/.cargo/bin:{os.environ['PATH']}"
+        
+  
+        temp_dir = "/tmp/findomain_install"
+        if os.path.exists(temp_dir):
+            shutil.rmtree(temp_dir)
+        os.makedirs(temp_dir)
+        
+
+        original_dir = os.getcwd()
+        os.chdir(temp_dir)
+        
+        print("\n⚡ Clonando repositório do Findomain...")
+        clone_result = subprocess.run(
+            ["git", "clone", "https://github.com/findomain/findomain.git", "."],
+            capture_output=True,
+            text=True
+        )
+        if clone_result.returncode != 0:
+            print(f"❌ Erro ao clonar repositório: {clone_result.stderr}")
+            return False
+            
+        print("\n⚡ Compilando Findomain...")
+        build_result = subprocess.run(
+            ["cargo", "build", "--release"],
+            capture_output=True,
+            text=True
+        )
+        if build_result.returncode != 0:
+            print(f"❌ Erro ao compilar: {build_result.stderr}")
+            return False
+            
+        print("\n⚡ Instalando Findomain...")
+        if os.path.exists("target/release/findomain"):
+            copy_result = subprocess.run(
+                ["sudo", "cp", "target/release/findomain", "/usr/bin/"],
+                capture_output=True,
+                text=True
+            )
+            if copy_result.returncode != 0:
+                print(f"❌ Erro ao instalar: {copy_result.stderr}")
+                return False
+        else:
+            print("❌ Binário compilado não encontrado!")
+            return False
+            
+     
+        os.chdir(original_dir)
+        shutil.rmtree(temp_dir)
+        
+        print("\n✅ Findomain instalado com sucesso!")
+        return True
+        
+    except Exception as e:
+        print(f"\n❌ Erro ao instalar Findomain: {str(e)}")
+        print("\n💡 Você pode tentar instalar manualmente:")
+        print("1. Instale o Rust: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh")
+        print("2. Clone o repositório: git clone https://github.com/findomain/findomain.git")
+        print("3. Entre no diretório: cd findomain")
+        print("4. Compile: cargo build --release")
+        print("5. Instale: sudo cp target/release/findomain /usr/bin/")
+        return False
 
 if __name__ == "__main__":
     setup()
