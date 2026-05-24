@@ -36,19 +36,23 @@ git clone https://github.com/lucasdonordeste/Pyopoy.git
 cd pyopoy
 ```
 
-### 🔹 **Passo 2: Instale os requisitos**
+### 🔹 **Passo 2: Crie o ambiente e instale as dependências Python**
 ```bash
-python3 pyopoy.py
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
+(No Windows: `python -m venv .venv` e `.venv\Scripts\pip install -r requirements.txt`.)
 
-A primeira execução verificará e instalará todas as dependências necessárias automaticamente.
-
-### 🔹 **Passo 3: Ative o ambiente**
+### 🔹 **Passo 3: Instale as ferramentas externas (opcional, na 1ª vez)**
 ```bash
-source ./activate_pyopoy.sh
+.venv/bin/python pyopoy.py setup
 ```
+Isso instala as ferramentas de segurança (subfinder, ffuf, hydra...), baixa a SecLists e o
+OSINT Brazuca Regex, e configura o alias. Multiplataforma (apt/brew/winget). Você também pode
+fazer isso depois pela opção **Config / Instalar** dentro do menu.
 
-4. Pronto! Agora você pode usar o comando `pyopoy` de qualquer lugar do sistema.
+> ✅ **Multiplataforma:** roda em macOS, Windows e Linux. Ferramentas externas ausentes são
+> detectadas e degradam com mensagem clara — o app nunca quebra por causa disso.
 
 ### 🔹 **O que a instalação faz?**
 - Instala e configura o Go na versão mais recente
@@ -144,51 +148,70 @@ python3 pyopoy.py
 
 ---
 
-## 🚀 **Como Usar**
-Para executar o Pyopoy:
+## 🚀 **Três formas de usar**
+
+O Pyopoy tem um núcleo compartilhado (`core/`) consumido por três interfaces:
+
+### 1. CLI interativa (Rich)
 ```bash
-python3 pyopoy.py
+.venv/bin/python pyopoy.py
 ```
-Você verá um menu interativo como este:
+Menu em duas colunas:
 ```plaintext
-Escolha uma opção:
-1. Enumeração
-2. Fuzzing
-3. Bruteforce de Senhas
-4. Enumeração de Usernames
-5. Busca por Padrões
-6. Teste de Payloads
-7. Web Shells
-8. Testes de Segurança em IA
-9. Miscellaneous (Exploits, Bypass)
-10. Modo Automático
-11. Gerar Relatório
-12. Atualizar Ferramentas
-13. Sair
+ 1  🕵  Enumeração        8  🤖 IA / LLM
+ 2  📂 Fuzzing            9  🛠  Misc
+ 3  🔑 Bruteforce        10  ⚙  Modo Automático
+ 4  👤 Usernames         11  📊 Relatório
+ 5  🔍 Padrões           12  ✨ Dashboard Web
+ 6  🧬 Payloads          13  🔧 Config / Instalar
+ 7  🐚 Web Shells         0  Sair
 ```
-Selecione a opção desejada digitando o número correspondente.
+
+### 2. Dashboard web local
+```bash
+.venv/bin/python pyopoy.py web
+```
+Abre `http://127.0.0.1:8765` (somente loopback) com barra lateral, explorador de resultados,
+geradores e **streaming dos logs ao vivo** no navegador (SSE).
+
+### 3. Servidor MCP (Cursor, Claude Desktop, Claude local…)
+```bash
+.venv/bin/python pyopoy.py mcp
+```
+Expõe as operações como *tools* MCP. Snippets de configuração para Cursor e Claude Desktop
+(incl. Windows) estão em [`mcp_server/README.md`](mcp_server/README.md).
+
+## 🤖 **Integração com LLM (OpenAI / Claude / Gemini)**
+
+Defina a chave do provedor que for usar (suporta arquivo `.env`):
+```bash
+export ANTHROPIC_API_KEY=...   # ou OPENAI_API_KEY / GEMINI_API_KEY
+```
+O provedor padrão e os modelos ficam em `config.json` (bloco `llm`). Capacidades: analisar
+resultados de scans, assistente interativo, gerar payloads/wordlists e relatórios em linguagem
+natural — disponíveis na CLI (opção **IA / LLM**), no dashboard e via MCP.
 
 ---
 
 ## 📂 **Estrutura do Projeto**
 ```plaintext
 pyopoy/
-├── modules/
-│   ├── ai_llm.py
-│   ├── auto.py
-│   ├── discovery.py
-│   ├── fuzzing.py
-│   ├── miscellaneous.py
-│   ├── passwords.py
-│   ├── pattern_matching.py
-│   ├── payloads.py
-│   ├── report.py
-│   ├── usernames.py
-│   ├── utils.py
-│   ├── web_shells.py
-├── config.json
-├── pyopoy.py
-├── README.md
+├── pyopoy.py              # ponto de entrada (CLI + subcomandos web/mcp/setup)
+├── requirements.txt
+├── CONTRACT.md            # contrato compartilhado entre todas as interfaces
+├── core/                  # núcleo: config, console (Rich+sinks), shell seguro,
+│   │                      #         paths, results, system, tools, setup
+│   └── ...
+├── modules/               # funcionalidades (cada uma com run() + funções estáveis)
+│   ├── discovery.py  fuzzing.py  passwords.py  usernames.py
+│   ├── pattern_matching.py  payloads.py  web_shells.py
+│   ├── miscellaneous.py  report.py  auto.py  ai_security.py
+├── llm/                   # provedores (OpenAI/Claude/Gemini) + analyze/assistant/
+│   └── ...                #   generate/report
+├── web/                   # dashboard FastAPI + frontend (static/)
+│   └── ...
+└── mcp_server/            # servidor MCP (stdio) + README com configs
+    └── ...
 ```
 
 ---

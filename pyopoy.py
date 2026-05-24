@@ -1,87 +1,207 @@
-import os
-import modules.utils as utils
+#!/usr/bin/env python3
+"""Pyopoy — CLI de Automação de Bug Bounty.
 
+Ponto de entrada. Menu Rich com dispatch preguiçoso (um módulo com defeito não
+derruba o app inteiro). Também aceita subcomandos:
 
-utils.setup()
-
-import json
-import modules.discovery as discovery
-import modules.fuzzing as fuzzing
-import modules.passwords as passwords
-import modules.usernames as usernames
-import modules.pattern_matching as pattern_matching
-import modules.payloads as payloads
-import modules.web_shells as web_shells
-import modules.ai_llm as ai_llm
-import modules.miscellaneous as miscellaneous
-import modules.auto as auto
-import modules.report as report
-
-
-ASCII_ART = """
-██████╗ ██╗   ██╗ ██████╗ ██████╗  ██████╗ ██╗   ██╗
-██╔══██╗╚██╗ ██╔╝██╔═══██╗██╔══██╗██╔═══██╗╚██╗ ██╔╝
-██████╔╝ ╚████╔╝ ██║   ██║██████╔╝██║   ██║ ╚████╔╝ 
-██╔═══╝   ╚██╔╝  ██║   ██║██╔═══╝ ██║   ██║  ╚██╔╝  
-██║        ██║   ╚██████╔╝██║     ╚██████╔╝   ██║   
-╚═╝        ╚═╝    ╚═════╝ ╚═╝      ╚═════╝    ╚═╝   
-   🚀 Pyopoy - CLI para Automação de Bug Bounty 🚀
+    python pyopoy.py            # abre o menu interativo
+    python pyopoy.py web        # sobe o dashboard web local
+    python pyopoy.py mcp        # roda o servidor MCP (stdio)
+    python pyopoy.py setup      # executa a instalação/configuração completa
 """
+from __future__ import annotations
+
+import importlib
+import sys
+
+from rich.columns import Columns
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from core import console as c
+from core.console import console
+
+# (key, rótulo, alvo)  — alvo é "modules.x" (chama run()) ou um callable especial.
+MENU = [
+    ("1", "🕵  Enumeração", "modules.discovery"),
+    ("2", "📂 Fuzzing", "modules.fuzzing"),
+    ("3", "🔑 Bruteforce", "modules.passwords"),
+    ("4", "👤 Usernames", "modules.usernames"),
+    ("5", "🔍 Padrões", "modules.pattern_matching"),
+    ("6", "🧬 Payloads", "modules.payloads"),
+    ("7", "🐚 Web Shells", "modules.web_shells"),
+    ("8", "🤖 IA / LLM", "modules.ai_security"),
+    ("9", "🛠  Misc", "modules.miscellaneous"),
+    ("10", "⚙  Modo Automático", "modules.auto"),
+    ("11", "📊 Relatório", "modules.report"),
+    ("12", "✨ Dashboard Web", "_web"),
+    ("13", "🔧 Config / Instalar", "_config"),
+]
 
 
-def show_banner():
-    os.system("clear" if utils.get_os() != "windows" else "cls")
-    print(ASCII_ART)  # 🔥 Exibe a arte ASCII antes do menu
+def _run_module(modpath: str) -> None:
+    """Importa o módulo só na hora de usar e chama run() com proteção."""
+    try:
+        mod = importlib.import_module(modpath)
+    except Exception as exc:  # import quebrado não derruba o menu
+        c.error(f"Não foi possível carregar {modpath}: {exc}")
+        return
+    run = getattr(mod, "run", None)
+    if run is None:
+        c.error(f"O módulo {modpath} não tem função run().")
+        return
+    try:
+        run()
+    except KeyboardInterrupt:
+        c.warn("Operação cancelada pelo usuário.")
+    except Exception as exc:
+        c.error(f"Erro ao executar {modpath}: {exc}")
 
 
-def main_menu():
-    print("\nEscolha uma opção:")
-    print("1. Enumeração")
-    print("2. Fuzzing")
-    print("3. Bruteforce de Senhas")
-    print("4. Enumeração de Usernames")
-    print("5. Busca por Padrões")
-    print("6. Teste de Payloads")
-    print("7. Web Shells")
-    print("8. Testes de Segurança em IA")
-    print("9. Miscellaneous (Exploits, Bypass)")
-    print("10. Modo Automático")
-    print("11. Gerar Relatório")
-    print("12. Atualizar Ferramentas")
-    print("13. Sair")
+def _web() -> None:
+    """Sobe o dashboard web local."""
+    try:
+        from web.server import start
+    except Exception as exc:
+        c.error(f"Dashboard indisponível: {exc}")
+        return
+    c.info("Iniciando o dashboard web local em http://127.0.0.1:8765 ...")
+    c.hint("Pressione Ctrl+C para parar e voltar ao menu.")
+    try:
+        start()
+    except KeyboardInterrupt:
+        c.warn("Dashboard encerrado.")
+    except Exception as exc:
+        c.error(f"Erro no dashboard: {exc}")
 
-    choice = input("\nDigite o número da opção desejada: ")
 
-    if choice == "1":
-        discovery.run()
-    elif choice == "2":
-        fuzzing.run()
-    elif choice == "3":
-        passwords.run()
-    elif choice == "4":
-        usernames.run()
-    elif choice == "5":
-        pattern_matching.run()
-    elif choice == "6":
-        payloads.run()
-    elif choice == "7":
-        web_shells.run()
-    elif choice == "8":
-        ai_llm.run()
-    elif choice == "9":
-        miscellaneous.run()
-    elif choice == "10":
-        auto.run()
-    elif choice == "11":
-        report.run()
-    elif choice == "12":
-        utils.install_tools()
-    elif choice == "13":
-        exit()
-    else:
-        print("\n❌ Opção inválida!")
-        main_menu()
+def _config() -> None:
+    """Submenu de configuração/instalação."""
+    try:
+        from core import setup, tools
+    except Exception as exc:
+        c.error(f"Módulo de configuração indisponível: {exc}")
+        return
+
+    while True:
+        choice = c.menu(
+            "Configuração / Instalação",
+            [
+                ("1", "🔧 Instalação completa (ferramentas, SecLists, etc.)"),
+                ("2", "🔎 Verificar ferramentas instaladas"),
+                ("3", "🤖 Escolher provedor de LLM"),
+            ],
+        )
+        if choice == "0":
+            return
+        if choice == "1":
+            try:
+                setup.run_setup(force=True)
+            except Exception as exc:
+                c.error(f"Falha na instalação: {exc}")
+        elif choice == "2":
+            try:
+                tools.check_installed_tools()
+            except Exception as exc:
+                c.error(f"Falha ao verificar ferramentas: {exc}")
+        elif choice == "3":
+            _choose_llm_provider()
+
+
+def _choose_llm_provider() -> None:
+    from core.config import get_config, save_config
+
+    cfg = get_config()
+    provider = c.menu(
+        "Provedor de LLM",
+        [("1", "Claude (Anthropic)"), ("2", "OpenAI"), ("3", "Gemini (Google)")],
+        back=None,
+    )
+    mapping = {"1": "claude", "2": "openai", "3": "gemini"}
+    cfg["llm"]["provider"] = mapping[provider]
+    save_config(cfg)
+    c.success(f"Provedor de LLM definido como: {mapping[provider]}")
+
+
+def render_menu() -> None:
+    """Renderiza o menu principal em duas colunas dentro de um painel."""
+    half = (len(MENU) + 1) // 2
+    left, right = MENU[:half], MENU[half:]
+
+    grid = Table.grid(padding=(0, 5))
+    grid.add_column(justify="left", min_width=20)
+    grid.add_column(justify="left")
+    for i in range(half):
+        lk, ll, _ = left[i]
+        cells = [f"[key]{lk:>2}[/key]  {ll}"]
+        if i < len(right):
+            rk, rl, _ = right[i]
+            cells.append(f"[key]{rk:>2}[/key]  {rl}")
+        else:
+            cells.append("")
+        grid.add_row(*cells)
+    grid.add_row("", "")
+    grid.add_row("[key] 0[/key]  [dim]Sair[/dim]", "")
+
+    console.print()
+    console.print(
+        Panel(grid, title="[title]Escolha um módulo[/title]",
+              border_style="accent", expand=False)
+    )
+
+
+def interactive() -> None:
+    # ensure_setup é rápido: garante config.json e results/, sem reinstalar nada.
+    try:
+        from core.setup import ensure_setup
+        ensure_setup()
+    except Exception as exc:
+        c.warn(f"Setup inicial pulado: {exc}")
+
+    c.clear()
+    c.banner()
+
+    targets = {key: target for key, _, target in MENU}
+    while True:
+        render_menu()
+        choice = c.ask("Digite o número").strip()
+        if choice == "0":
+            c.info("Até a próxima! 👋")
+            return
+        target = targets.get(choice)
+        if target is None:
+            c.error("Opção inválida!")
+            continue
+        if target == "_web":
+            _web()
+        elif target == "_config":
+            _config()
+        else:
+            _run_module(target)
+
+
+def main(argv: list[str]) -> int:
+    cmd = argv[1].lower() if len(argv) > 1 else ""
+
+    if cmd == "web":
+        _web()
+        return 0
+    if cmd == "mcp":
+        from mcp_server.server import main as mcp_main  # type: ignore
+        mcp_main()
+        return 0
+    if cmd == "setup":
+        from core.setup import run_setup
+        run_setup(force=True)
+        return 0
+
+    try:
+        interactive()
+    except KeyboardInterrupt:
+        c.warn("\nEncerrado.")
+    return 0
+
 
 if __name__ == "__main__":
-    show_banner()
-    main_menu()
+    sys.exit(main(sys.argv))

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pyopoy — Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Barra lateral -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">PYOPOY</span>
+        <span class="tag">Bug Bounty</span>
+      </div>
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="enum">🛰️ Enumeração</button>
+        <button class="nav-item" data-view="fuzz">📁 Fuzzing</button>
+        <button class="nav-item" data-view="bruteforce">🔑 Bruteforce</button>
+        <button class="nav-item" data-view="patterns">🔎 Padrões</button>
+        <button class="nav-item" data-view="payloads">💣 Payloads</button>
+        <button class="nav-item" data-view="webshells">🐚 Web Shells</button>
+        <button class="nav-item" data-view="ai">🤖 IA / Assistente</button>
+        <button class="nav-item" data-view="report">📝 Relatório</button>
+        <button class="nav-item" data-view="results">🗂️ Resultados</button>
+        <button class="nav-item" data-view="config">⚙️ Config</button>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="dot" id="conn-dot"></span>
+        <span id="conn-text">local • 127.0.0.1</span>
+      </div>
+    </aside>
+
+    <!-- Painel principal -->
+    <main class="main">
+      <header class="topbar">
+        <h1 id="view-title">Enumeração</h1>
+        <p id="view-subtitle" class="subtitle">Descoberta de subdomínios e APIs.</p>
+      </header>
+
+      <section class="content" id="content">
+        <!-- Enumeração -->
+        <div class="view" data-view="enum">
+          <div class="card">
+            <label class="field">Alvo (domínio ou URL)</label>
+            <div class="row">
+              <input type="text" id="enum-target" placeholder="exemplo.com ou https://exemplo.com" />
+              <button class="btn primary" data-run="enum" data-target="enum-target">Iniciar</button>
+            </div>
+            <p class="hint">Roda subfinder/amass/findomain/chaos e, para URLs, fuzzing de APIs.</p>
+          </div>
+        </div>
+
+        <!-- Fuzzing -->
+        <div class="view hidden" data-view="fuzz">
+          <div class="card">
+            <label class="field">Alvo (URL http/https)</label>
+            <div class="row">
+              <input type="text" id="fuzz-target" placeholder="https://exemplo.com" />
+              <button class="btn primary" data-run="fuzz" data-target="fuzz-target">Iniciar</button>
+            </div>
+            <p class="hint">Gobuster + FFUF (diretórios, arquivos, parâmetros, endpoints).</p>
+          </div>
+        </div>
+
+        <!-- Bruteforce -->
+        <div class="view hidden" data-view="bruteforce">
+          <div class="card">
+            <label class="field">Alvo (host)</label>
+            <div class="row">
+              <input type="text" id="bf-target" placeholder="exemplo.com" />
+              <select id="bf-service">
+                <option value="ssh">SSH</option>
+                <option value="ftp">FTP</option>
+                <option value="mysql">MySQL</option>
+              </select>
+              <button class="btn primary" data-run="bruteforce" data-target="bf-target" data-service="bf-service">Iniciar</button>
+            </div>
+            <p class="hint">Bruteforce de credenciais com Hydra. Use apenas em alvos autorizados.</p>
+          </div>
+        </div>
+
+        <!-- Padrões -->
+        <div class="view hidden" data-view="patterns">
+          <div class="card">
+            <label class="field">Alvo (URL, arquivo ou texto)</label>
+            <div class="row">
+              <input type="text" id="pat-target" placeholder="https://exemplo.com ou caminho de arquivo" />
+              <button class="btn primary" id="pat-run">Buscar</button>
+            </div>
+            <p class="hint">Procura segredos, chaves de API, tokens e padrões (OSINT Brazuca).</p>
+          </div>
+          <div class="card output hidden" id="pat-output-card">
+            <h3>Resultado</h3>
+            <pre id="pat-output" class="json"></pre>
+          </div>
+        </div>
+
+        <!-- Payloads -->
+        <div class="view hidden" data-view="payloads">
+          <div class="card">
+            <label class="field">Categoria de payload</label>
+            <div class="row">
+              <select id="payload-kind"><option>carregando…</option></select>
+              <button class="btn primary" id="payload-run">Gerar</button>
+            </div>
+          </div>
+          <div class="card output hidden" id="payload-output-card">
+            <h3>Payloads gerados</h3>
+            <div id="payload-output"></div>
+          </div>
+        </div>
+
+        <!-- Web Shells -->
+        <div class="view hidden" data-view="webshells">
+          <div class="card">
+            <label class="field">Linguagem da web shell</label>
+            <div class="row">
+              <select id="shell-lang"><option>carregando…</option></select>
+              <button class="btn primary" id="shell-run">Gerar</button>
+            </div>
+            <p class="hint">⚠️ Use apenas em ambientes autorizados.</p>
+          </div>
+          <div class="card output hidden" id="shell-output-card">
+            <h3>Web Shells geradas</h3>
+            <div id="shell-output"></div>
+          </div>
+        </div>
+
+        <!-- IA / Assistente -->
+        <div class="view hidden" data-view="ai">
+          <div class="card">
+            <div class="tabs" id="ai-tabs">
+              <button class="tab active" data-tab="chat">Assistente</button>
+              <button class="tab" data-tab="analyze">Analisar</button>
+            </div>
+
+            <div class="tab-panel" data-tab="chat">
+              <div id="chat-log" class="chat-log"></div>
+              <div class="row">
+                <input type="text" id="chat-input" placeholder="Pergunte algo ao assistente…" />
+                <button class="btn primary" id="chat-send">Enviar</button>
+              </div>
+            </div>
+
+            <div class="tab-panel hidden" data-tab="analyze">
+              <label class="field">Alvo ou caminho de resultados</label>
+              <div class="row">
+                <input type="text" id="analyze-target" placeholder="exemplo.com ou results/exemplo.com/..." />
+                <button class="btn primary" id="analyze-run">Analisar</button>
+              </div>
+              <pre id="analyze-output" class="llm-output"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Relatório -->
+        <div class="view hidden" data-view="report">
+          <div class="card">
+            <label class="field">Alvo</label>
+            <div class="row">
+              <input type="text" id="report-target" placeholder="exemplo.com" />
+              <button class="btn primary" id="report-run">Gerar relatório (IA)</button>
+            </div>
+            <p class="hint">Relatório em linguagem natural a partir dos resultados.</p>
+          </div>
+          <div class="card output hidden" id="report-output-card">
+            <h3>Relatório</h3>
+            <pre id="report-output" class="llm-output"></pre>
+          </div>
+        </div>
+
+        <!-- Resultados -->
+        <div class="view hidden" data-view="results">
+          <div class="split">
+            <div class="card tree-card">
+              <div class="row between">
+                <h3>Árvore de resultados</h3>
+                <button class="btn ghost small" id="results-refresh">↻</button>
+              </div>
+              <div id="results-tree" class="tree"></div>
+            </div>
+            <div class="card file-card">
+              <h3 id="file-title">Selecione um arquivo</h3>
+              <pre id="file-content" class="file-content"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Config -->
+        <div class="view hidden" data-view="config">
+          <div class="split">
+            <div class="card">
+              <div class="row between">
+                <h3>Configuração</h3>
+                <button class="btn ghost small" id="config-refresh">↻</button>
+              </div>
+              <pre id="config-output" class="json"></pre>
+            </div>
+            <div class="card">
+              <div class="row between">
+                <h3>Ferramentas</h3>
+                <button class="btn ghost small" id="tools-refresh">↻</button>
+              </div>
+              <div id="tools-list" class="tools"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Console de logs ao vivo (jobs) -->
+      <section class="logpanel" id="logpanel">
+        <div class="logpanel-head">
+          <span class="log-title">⚡ Console</span>
+          <span class="job-status" id="job-status"></span>
+          <button class="btn ghost small" id="log-clear">Limpar</button>
+        </div>
+        <pre id="log-output" class="log-output"></pre>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

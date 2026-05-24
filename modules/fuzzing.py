@@ -1,283 +1,207 @@
-import os
-import subprocess
-import json
-from modules.utils import create_domain_structure
+"""Fuzzing web: descoberta de diretórios, arquivos, parâmetros e endpoints.
 
-with open("config.json", "r") as f:
-    config = json.load(f)
+Reescrito para o contrato 2.0:
+- Sem ``shell=True`` (usa ``core.shell.run_command`` com lista de args).
+- Multiplataforma (``pathlib`` + ``core.paths.target_dir``).
+- Saída via ``core.console`` (espelhada para o dashboard web).
+- Carregamento preguiçoso da config (nada lido no import).
+- Ferramentas externas (gobuster/ffuf) degradam com mensagem clara se ausentes.
+"""
+from __future__ import annotations
 
-SEC_LISTS_PATH = config["seclists_path"]
-OUTPUT_DIR = config["output_directory"]
+from datetime import datetime
+from pathlib import Path
 
-def gobuster_attack(target, domain_path):
+from core import console
+from core.config import get_config
+from core.paths import target_dir
+from core.shell import run_command, which
+
+
+def _seclists_path() -> Path:
+    """Raiz das wordlists (SecLists), carregada de forma preguiçosa."""
+    return Path(get_config()["seclists_path"])
+
+
+def _fuzzing_dir(domain_path, *parts: str) -> Path:
+    """Diretório de saída de fuzzing: <domain>/fuzzing/<parts...>."""
+    return target_dir(str(domain_path), "fuzzing", *parts)
+
+
+def _count_words(path: Path) -> int:
+    """Conta as linhas (palavras) de uma wordlist."""
     try:
-        print("\n🔍 Iniciando fuzzing de diretórios com Gobuster...")
-        fuzzing_dir = os.path.join(domain_path, "fuzzing")
-        
-   
-        dirs_output = os.path.join(fuzzing_dir, "directories")
-        files_output = os.path.join(fuzzing_dir, "files")
-        os.makedirs(dirs_output, exist_ok=True)
-        os.makedirs(files_output, exist_ok=True)
-        
-    
-        dir_wordlist = os.path.join(SEC_LISTS_PATH, "Discovery/Web-Content/directory-list-2.3-medium.txt")
-        files_wordlist = os.path.join(SEC_LISTS_PATH, "Discovery/Web-Content/common-files.txt")
-        
-        results = []
-        
- 
-        if os.path.exists(dir_wordlist):
-            print("\n⚡ Iniciando fuzzing de diretórios...")
-            output_file = os.path.join(dirs_output, "gobuster_results.txt")
-            
-            with open(dir_wordlist, 'r') as f:
-                total_words = sum(1 for _ in f)
-            print(f"📊 Testando {total_words} diretórios...")
-            
-            command = f"gobuster dir -u {target} -w {dir_wordlist} -o {output_file} -q"
-            process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-            
-            while True:
-                output_line = process.stdout.readline()
-                if output_line == '' and process.poll() is not None:
-                    break
-                if output_line:
-                    print(output_line.strip())
-                    results.append(output_line.strip())
-        else:
-            print("❌ Wordlist de diretórios não encontrada!")
-        
-  
-        if os.path.exists(files_wordlist):
-            print("\n⚡ Iniciando fuzzing de arquivos...")
-            output_file = os.path.join(files_output, "gobuster_results.txt")
-            
-            with open(files_wordlist, 'r') as f:
-                total_words = sum(1 for _ in f)
-            print(f"📊 Testando {total_words} arquivos...")
-            
-            command = f"gobuster dir -u {target} -w {files_wordlist} -o {output_file} -q"
-            process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-            
-            while True:
-                output_line = process.stdout.readline()
-                if output_line == '' and process.poll() is not None:
-                    break
-                if output_line:
-                    print(output_line.strip())
-                    results.append(output_line.strip())
-        else:
-            print("❌ Wordlist de arquivos não encontrada!")
-        
-        return len(results) > 0
-            
-    except Exception as e:
-        print(f"❌ Erro ao executar Gobuster: {str(e)}")
+        with path.open("r", encoding="utf-8", errors="ignore") as fh:
+            return sum(1 for _ in fh)
+    except OSError:
+        return 0
+
+
+def gobuster_attack(target: str, domain_path) -> bool:
+    """Fuzzing de diretórios e arquivos com Gobuster.
+
+    Retorna True se o gobuster rodou ao menos uma vez (alguma wordlist válida).
+    """
+    console.step("Iniciando fuzzing com Gobuster...")
+
+    if not which("gobuster"):
+        console.warn("gobuster não está instalado (PATH). Pulando.")
         return False
 
-def ffuf_attack(target, domain_path):
-    try:
-        print("\n🔍 Iniciando fuzzing com FFUF...")
-        fuzzing_dir = os.path.join(domain_path, "fuzzing")
-        
+    seclists = _seclists_path()
+    dirs_output = _fuzzing_dir(domain_path, "directories")
+    files_output = _fuzzing_dir(domain_path, "files")
 
-        dirs_output = os.path.join(fuzzing_dir, "directories")
-        params_output = os.path.join(fuzzing_dir, "parameters")
-        endpoints_output = os.path.join(fuzzing_dir, "endpoints")
-        
-        os.makedirs(dirs_output, exist_ok=True)
-        os.makedirs(params_output, exist_ok=True)
-        os.makedirs(endpoints_output, exist_ok=True)
-        
-    
-        dir_wordlist = os.path.join(SEC_LISTS_PATH, "Discovery/Web-Content/directory-list-2.3-medium.txt")
-        params_wordlist = os.path.join(SEC_LISTS_PATH, "Discovery/Web-Content/burp-parameter-names.txt")
-        endpoints_wordlist = os.path.join(SEC_LISTS_PATH, "Discovery/Web-Content/api-endpoints.txt")
-        
-        results = []
-        
-       
-        if os.path.exists(dir_wordlist):
-            print("\n⚡ Iniciando fuzzing de diretórios...")
-            output_file = os.path.join(dirs_output, "ffuf_results.txt")
-            
-            with open(dir_wordlist, 'r') as f:
-                total_words = sum(1 for _ in f)
-            print(f"📊 Testando {total_words} diretórios...")
-            
-            command = f"ffuf -u {target}/FUZZ -w {dir_wordlist} -o {output_file} -of json"
-            process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-            
-            while True:
-                output_line = process.stdout.readline()
-                if output_line == '' and process.poll() is not None:
-                    break
-                if output_line:
-                    print(output_line.strip())
-                    results.append(output_line.strip())
-        else:
-            print("❌ Wordlist de diretórios não encontrada!")
-        
-      
-        if os.path.exists(params_wordlist):
-            print("\n⚡ Iniciando fuzzing de parâmetros...")
-            output_file = os.path.join(params_output, "ffuf_results.txt")
-            
-            with open(params_wordlist, 'r') as f:
-                total_words = sum(1 for _ in f)
-            print(f"📊 Testando {total_words} parâmetros...")
-            
-            command = f"ffuf -u '{target}?FUZZ=test' -w {params_wordlist} -o {output_file} -of json"
-            process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-            
-            while True:
-                output_line = process.stdout.readline()
-                if output_line == '' and process.poll() is not None:
-                    break
-                if output_line:
-                    print(output_line.strip())
-                    results.append(output_line.strip())
-        else:
-            print("❌ Wordlist de parâmetros não encontrada!")
-        
-        # Fuzzing de endpoints
-        if os.path.exists(endpoints_wordlist):
-            print("\n⚡ Iniciando fuzzing de endpoints...")
-            output_file = os.path.join(endpoints_output, "ffuf_results.txt")
-            
-            with open(endpoints_wordlist, 'r') as f:
-                total_words = sum(1 for _ in f)
-            print(f"📊 Testando {total_words} endpoints...")
-            
-            command = f"ffuf -u {target}/api/FUZZ -w {endpoints_wordlist} -o {output_file} -of json"
-            process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
-            
-            while True:
-                output_line = process.stdout.readline()
-                if output_line == '' and process.poll() is not None:
-                    break
-                if output_line:
-                    print(output_line.strip())
-                    results.append(output_line.strip())
-        else:
-            print("❌ Wordlist de endpoints não encontrada!")
-        
-        return len(results) > 0
-            
-    except Exception as e:
-        print(f"❌ Erro ao executar FFUF: {str(e)}")
+    # (wordlist relativa, diretório de saída, rótulo)
+    jobs = [
+        ("Discovery/Web-Content/directory-list-2.3-medium.txt", dirs_output, "diretórios"),
+        ("Discovery/Web-Content/common-files.txt", files_output, "arquivos"),
+    ]
+
+    ran = False
+    for wordlist_rel, out_dir, label in jobs:
+        wordlist = seclists / Path(wordlist_rel)
+        if not wordlist.exists():
+            console.error(f"Wordlist de {label} não encontrada: {wordlist}")
+            continue
+
+        console.step(f"Fuzzing de {label}...")
+        console.info(f"Testando {_count_words(wordlist)} {label}...")
+        output_file = out_dir / "gobuster_results.txt"
+        run_command(
+            ["gobuster", "dir", "-u", target, "-w", str(wordlist),
+             "-o", str(output_file), "-q"],
+        )
+        ran = True
+
+    return ran
+
+
+def ffuf_attack(target: str, domain_path) -> bool:
+    """Fuzzing de diretórios, parâmetros e endpoints com FFUF.
+
+    Retorna True se o ffuf rodou ao menos uma vez (alguma wordlist válida).
+    """
+    console.step("Iniciando fuzzing com FFUF...")
+
+    if not which("ffuf"):
+        console.warn("ffuf não está instalado (PATH). Pulando.")
         return False
 
-def run():
-    print("\n🔍 Fuzzing Web")
-    print("=" * 50)
-    print("\nEste módulo realiza fuzzing em aplicações web para descobrir:")
-    print("\n1. Diretórios ocultos")
-    print("   - Testa diretórios comuns")
-    print("   - Identifica pastas administrativas")
-    print("   - Encontra backups e arquivos temporários")
-    
-    print("\n2. Parâmetros")
-    print("   - Descobre parâmetros GET/POST")
-    print("   - Identifica parâmetros vulneráveis")
-    print("   - Testa diferentes tipos de inputs")
-    
-    print("\n3. Endpoints de API")
-    print("   - Mapeia rotas da API")
-    print("   - Descobre endpoints não documentados")
-    print("   - Testa diferentes métodos HTTP")
-    
-    target = input("\n📌 Digite o alvo para fuzzing (ex: http://exemplo.com): ")
+    seclists = _seclists_path()
+    base = target.rstrip("/")
+
+    dirs_output = _fuzzing_dir(domain_path, "directories")
+    params_output = _fuzzing_dir(domain_path, "parameters")
+    endpoints_output = _fuzzing_dir(domain_path, "endpoints")
+
+    # (wordlist relativa, padrão de URL, diretório de saída, rótulo)
+    jobs = [
+        ("Discovery/Web-Content/directory-list-2.3-medium.txt",
+         f"{base}/FUZZ", dirs_output, "diretórios"),
+        ("Discovery/Web-Content/burp-parameter-names.txt",
+         f"{base}?FUZZ=test", params_output, "parâmetros"),
+        ("Discovery/Web-Content/api-endpoints.txt",
+         f"{base}/api/FUZZ", endpoints_output, "endpoints"),
+    ]
+
+    ran = False
+    for wordlist_rel, url, out_dir, label in jobs:
+        wordlist = seclists / Path(wordlist_rel)
+        if not wordlist.exists():
+            console.error(f"Wordlist de {label} não encontrada: {wordlist}")
+            continue
+
+        console.step(f"Fuzzing de {label}...")
+        console.info(f"Testando {_count_words(wordlist)} {label}...")
+        output_file = out_dir / "ffuf_results.txt"
+        run_command(
+            ["ffuf", "-u", url, "-w", str(wordlist),
+             "-o", str(output_file), "-of", "json"],
+        )
+        ran = True
+
+    return ran
+
+
+def _consolidate_fuzzing(target: str, domain_path, tools_used: list[str]) -> None:
+    """Gera o relatório consolidado de fuzzing."""
+    fuzzing_dir = _fuzzing_dir(domain_path)
+    all_results = fuzzing_dir / "all_results.txt"
+
+    lines: list[str] = [
+        "🔍 RELATÓRIO DE FUZZING",
+        "=" * 50,
+        "",
+        f"Alvo: {target}",
+        f"Data: {datetime.now().isoformat(sep=' ', timespec='seconds')}",
+        "",
+        "=== DIRETÓRIOS ===",
+    ]
+    for tool in ("gobuster", "ffuf"):
+        result_file = fuzzing_dir / "directories" / f"{tool}_results.txt"
+        if result_file.exists():
+            lines.append(f"--- {tool.upper()} ---")
+            lines.append(result_file.read_text(encoding="utf-8", errors="ignore"))
+
+    params_file = fuzzing_dir / "parameters" / "ffuf_results.txt"
+    if params_file.exists():
+        lines.append("=== PARÂMETROS ===")
+        lines.append(params_file.read_text(encoding="utf-8", errors="ignore"))
+
+    endpoints_file = fuzzing_dir / "endpoints" / "ffuf_results.txt"
+    if endpoints_file.exists():
+        lines.append("=== ENDPOINTS ===")
+        lines.append(endpoints_file.read_text(encoding="utf-8", errors="ignore"))
+
+    all_results.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    console.section("Resumo dos Resultados")
+    console.info(f"Diretório com resultados: {fuzzing_dir}")
+    console.info(f"Relatório completo: {all_results}")
+    console.success(f"Ferramentas utilizadas: {', '.join(sorted(set(tools_used)))}")
+
+
+def run() -> None:
+    """Entrada interativa do módulo de Fuzzing Web."""
+    console.section("Fuzzing Web")
+    console.info("Descobre diretórios ocultos, parâmetros e endpoints de API.")
+
+    target = console.ask("Digite o alvo (ex: http://exemplo.com)").strip()
     if not target:
-        print("❌ Alvo não pode estar vazio!")
+        console.error("Alvo não pode estar vazio!")
         return
-        
     if not target.startswith(("http://", "https://")):
-        print("❌ URL deve começar com http:// ou https://")
+        console.error("URL deve começar com http:// ou https://")
         return
-        
-    domain_path = create_domain_structure(target)
-    tools_used = []
-    
+
+    domain_path = target_dir(target)
+    tools_used: list[str] = []
+
     while True:
-        print("\n🔍 Ferramentas de Fuzzing Disponíveis:")
-        print("1. Gobuster (Diretórios e Arquivos)")
-        print("2. FFUF (Diretórios, Parâmetros e Endpoints)")
-        print("0. Voltar ao menu principal")
-        
-        choice = input("\nEscolha uma opção (0-2): ")
-        
+        choice = console.menu(
+            "Ferramentas de Fuzzing",
+            [
+                ("1", "Gobuster (diretórios e arquivos)"),
+                ("2", "FFUF (diretórios, parâmetros e endpoints)"),
+            ],
+            back="0",
+            back_label="Voltar ao menu principal",
+        )
         if choice == "0":
             break
-            
         if choice == "1":
-            print("\n📝 Gobuster irá:")
-            print("- Procurar por diretórios ocultos")
-            print("- Identificar arquivos comuns")
-            print("- Testar extensões conhecidas")
-            
             if gobuster_attack(target, domain_path):
                 tools_used.append("gobuster")
-                
         elif choice == "2":
-            print("\n📝 FFUF irá:")
-            print("- Realizar fuzzing de diretórios")
-            print("- Testar parâmetros GET/POST")
-            print("- Descobrir endpoints de API")
-            
             if ffuf_attack(target, domain_path):
                 tools_used.append("ffuf")
-                
-        else:
-            print("\n❌ Opção inválida! Tente novamente.")
-            continue
-        
-        next_choice = input("\n⚡ Deseja tentar outra ferramenta? (s/n): ").lower()
-        if next_choice != 's':
+        if not console.confirm("Deseja tentar outra ferramenta?", default=False):
             break
-    
 
     if tools_used:
-        print("\n📊 Resumo dos Resultados")
-        print("=" * 50)
-        fuzzing_dir = os.path.join(domain_path, "fuzzing")
-        
- 
-        all_results = os.path.join(fuzzing_dir, "all_results.txt")
-        with open(all_results, "w") as f:
-            f.write("🔍 RELATÓRIO DE FUZZING\n")
-            f.write("=" * 50 + "\n\n")
-            f.write(f"Alvo: {target}\n")
-            f.write(f"Data: {subprocess.check_output('date', shell=True).decode().strip()}\n\n")
-            
-         
-            f.write("\n=== DIRETÓRIOS ===\n")
-            for tool in ["gobuster", "ffuf"]:
-                result_file = os.path.join(fuzzing_dir, "directories", f"{tool}_results.txt")
-                if os.path.exists(result_file):
-                    with open(result_file, "r") as rf:
-                        f.write(f"\n--- {tool.upper()} ---\n")
-                        f.write(rf.read())
-            
-  
-            params_file = os.path.join(fuzzing_dir, "parameters", "ffuf_results.txt")
-            if os.path.exists(params_file):
-                f.write("\n=== PARÂMETROS ===\n")
-                with open(params_file, "r") as rf:
-                    f.write(rf.read())
-            
-       
-            endpoints_file = os.path.join(fuzzing_dir, "endpoints", "ffuf_results.txt")
-            if os.path.exists(endpoints_file):
-                f.write("\n=== ENDPOINTS ===\n")
-                with open(endpoints_file, "r") as rf:
-                    f.write(rf.read())
-        
-        print(f"\n📁 Diretório com resultados: {fuzzing_dir}")
-        print(f"📄 Relatório completo: {all_results}")
-        print(f"🛠️ Ferramentas utilizadas: {', '.join(set(tools_used))}")
+        _consolidate_fuzzing(target, domain_path, tools_used)
     else:
-        print("\n⚠️ Nenhuma ferramenta foi executada com sucesso.")
-    
-    print("\n🔄 Retornando ao menu principal...")
+        console.warn("Nenhuma ferramenta foi executada com sucesso.")
+
+    console.info("Retornando ao menu principal...")

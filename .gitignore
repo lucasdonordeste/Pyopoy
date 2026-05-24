@@ -4,6 +4,8 @@ osint-brazuca-regex/
 results/
 pyopoy.log
 config.json
+.pyopoy_setup_done
+.env
 
 # Ambiente Python
 __pycache__/
